@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#16263D">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Grille">
+<title>Grille</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700&family=IBM+Plex+Mono:wght@400;500;600&family=Inter+Tight:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+
+<header class="barre">
+  <div class="marque">Grille</div>
+  <nav class="onglets" id="onglets">
+    <button type="button" data-vue="semaine">Semaine</button>
+    <button type="button" data-vue="aujourdhui">Aujourd'hui</button>
+    <button type="button" data-vue="bilan">Bilan</button>
+  </nav>
+</header>
+
+<main>
+
+  <!-- ==================== SEMAINE ==================== -->
+  <section class="vue" id="vue-semaine">
+    <div class="bandeau-objectifs" id="bandeau-objectifs"></div>
+
+    <div class="semaine-barre">
+      <div class="nav-semaine">
+        <button type="button" class="btn-ico" id="sem-prec" title="Semaine précédente">&lsaquo;</button>
+        <div class="sem-libelle" id="sem-libelle"></div>
+        <button type="button" class="btn-ico" id="sem-suiv" title="Semaine suivante">&rsaquo;</button>
+        <button type="button" class="btn-plat" id="sem-auj">Cette semaine</button>
+      </div>
+      <button type="button" class="btn plein" id="btn-dupliquer">Dupliquer la semaine précédente</button>
+    </div>
+
+    <div class="compteurs" id="compteurs"></div>
+
+    <div class="grille-enveloppe" id="grille-enveloppe"></div>
+
+    <p class="aide">Glisser verticalement dans une colonne pour créer un bloc. Glisser un bloc pour le déplacer, son bord bas pour le redimensionner. Suppr. pour effacer le bloc sélectionné.</p>
+  </section>
+
+  <!-- ==================== AUJOURD'HUI ==================== -->
+  <section class="vue" id="vue-aujourdhui">
+    <div class="auj-entete">
+      <div class="score">
+        <span class="score-chiffre" id="score-chiffre">—</span>
+        <span class="score-legende" id="score-legende">régularité</span>
+      </div>
+      <div class="auj-date" id="auj-date"></div>
+    </div>
+
+    <div class="scene" id="scene"></div>
+
+    <div class="bande-jour" id="bande-jour"></div>
+  </section>
+
+  <!-- ==================== BILAN ==================== -->
+  <section class="vue" id="vue-bilan">
+    <div class="semaine-barre">
+      <div class="nav-semaine">
+        <button type="button" class="btn-ico" id="bil-prec" title="Semaine précédente">&lsaquo;</button>
+        <div class="sem-libelle" id="bil-libelle"></div>
+        <button type="button" class="btn-ico" id="bil-suiv" title="Semaine suivante">&rsaquo;</button>
+      </div>
+    </div>
+
+    <div class="chiffres" id="chiffres"></div>
+
+    <div class="bilan-colonnes">
+      <div class="bloc-section">
+        <h2><span class="num">01</span>La semaine</h2>
+        <div class="grille-enveloppe compacte" id="grille-bilan"></div>
+      </div>
+      <div class="bilan-cote">
+        <div class="bloc-section">
+          <h2><span class="num">02</span>Heures tenues par domaine</h2>
+          <div id="repartition"></div>
+        </div>
+        <div class="bloc-section">
+          <h2><span class="num">03</span>Série</h2>
+          <div id="serie"></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="bloc-section">
+      <h2><span class="num">04</span>Le mois — <span id="mois-libelle"></span></h2>
+      <div id="mois-lignes"></div>
+    </div>
+
+    <div class="bloc-section">
+      <h2><span class="num">05</span>Objectifs du mois</h2>
+      <div id="objectifs-edit"></div>
+    </div>
+
+    <div class="bloc-section">
+      <h2><span class="num">06</span>Domaines</h2>
+      <div id="domaines-edit" class="domaines-edit"></div>
+    </div>
+
+    <div class="bloc-section">
+      <h2><span class="num">07</span>Données</h2>
+      <div class="donnees">
+        <button type="button" class="btn" id="btn-export-json">Exporter (JSON)</button>
+        <button type="button" class="btn" id="btn-import-json">Importer (JSON)</button>
+        <button type="button" class="btn" id="btn-export-csv">Exporter le détail (CSV)</button>
+        <input type="file" id="fichier-json" accept="application/json,.json" hidden>
+      </div>
+      <p class="aide" id="aide-donnees">Construction sur PC le dimanche, export JSON, import sur l'iPhone. Historique conservé : 12 mois glissants.</p>
+      <p class="aide">L'application n'envoie aucune notification. Le seul rappel possible est extérieur : deux ou trois rappels quotidiens récurrents, créés une fois pour toutes dans l'app Rappels de l'iPhone, pointant vers l'écran Aujourd'hui.</p>
+    </div>
+  </section>
+
+</main>
+
+<!-- Panneau d'édition d'un bloc -->
+<aside class="panneau" id="panneau" hidden>
+  <div class="panneau-tete">
+    <span>Bloc</span>
+    <button type="button" class="btn-ico" id="pan-fermer" title="Fermer">&times;</button>
+  </div>
+  <div class="champ">
+    <label>Domaine</label>
+    <div class="palette" id="pan-domaines"></div>
+  </div>
+  <div class="champ">
+    <label for="pan-titre">Titre</label>
+    <input type="text" id="pan-titre" placeholder="Séance, lecture, appel…" autocomplete="off">
+  </div>
+  <div class="champ">
+    <label for="pan-geste">Premier geste <span class="obligatoire">obligatoire</span></label>
+    <textarea id="pan-geste" rows="3" placeholder="Ouvrir le fichier X. Mettre les chaussures. Poser le livre sur la table."></textarea>
+    <p class="note" id="pan-geste-note">C'est ce qui s'affichera en grand le jour venu.</p>
+  </div>
+  <div class="champ deux">
+    <div>
+      <label for="pan-debut">Début</label>
+      <select id="pan-debut"></select>
+    </div>
+    <div>
+      <label for="pan-duree">Durée</label>
+      <select id="pan-duree"></select>
+    </div>
+  </div>
+  <div class="panneau-pied">
+    <button type="button" class="btn danger" id="pan-supprimer">Supprimer</button>
+  </div>
+</aside>
+
+<script src="js/util.js"></script>
+<script src="js/store.js"></script>
+<script src="js/semaine.js"></script>
+<script src="js/aujourdhui.js"></script>
+<script src="js/bilan.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>
