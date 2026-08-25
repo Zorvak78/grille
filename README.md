@@ -30,11 +30,23 @@ js/app.js           navigation et horloge commune
 
 ## Les trois écrans
 
-**Semaine** — PC, une fois par semaine. Glisser verticalement dans une colonne crée un bloc ; glisser
-un bloc le déplace, sa poignée basse le redimensionne ; `Suppr.` efface le bloc sélectionné. Sur écran
-tactile, un appui simple pose un bloc d'une heure. Le bandeau du haut garde les trois objectifs du mois
-sous les yeux, les compteurs affichent les heures planifiées par domaine.
+**Semaine** — construction. Une **palette de modèles** surmonte la grille : un bloc d'une heure par
+domaine au départ, auxquels s'ajoutent les vôtres. On glisse un modèle sur la grille, ou on l'appuie
+une fois puis on appuie l'emplacement voulu. Le bloc arrive avec son domaine, son titre, son premier
+geste et sa durée — tout se réajuste ensuite. N'importe quel bloc devient un modèle réutilisable par
+**Enregistrer comme modèle** dans le panneau d'édition.
+
+À la souris, on peut aussi tracer un bloc directement dans une colonne, le déplacer au glisser,
+changer sa durée par son bord bas, l'effacer avec `Suppr.`.
 **Dupliquer la semaine précédente** recopie les blocs sans leurs statuts.
+
+Le bandeau du haut garde les trois objectifs du mois sous les yeux ; la règle sous la palette ramène
+la semaine à une seule barre segmentée par domaine, pour voir un déséquilibre avant de le vivre.
+
+**Sur téléphone**, l'écran Semaine se réduit pour tenir en entier : sept colonnes, 5h–24h, sans aucun
+défilement. Les blocs deviennent des barres de couleur, l'appui sur l'une d'elles ouvre son détail.
+Un appui sur une zone vide ne crée rien — la grille se parcourt sans risque. La création passe par la
+palette. Les objectifs du mois y sont masqués pour laisser la place à la grille ; ils restent sur PC.
 
 **Aujourd'hui** — iPhone, plusieurs fois par jour. Un seul bloc : celui en cours, sinon le prochain.
 Ce qui s'affiche en grand est le **premier geste**. Un seul bouton, *Démarrer*, qui lance dix minutes.

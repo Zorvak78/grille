@@ -21,12 +21,20 @@ var S = (function () {
 
   /* ------------------------------------------------ base */
 
+  // Un bloc d'une heure par domaine : de quoi remplir une semaine sans rien saisir.
+  function modelesDefaut() {
+    return DOMAINES_DEFAUT.map(function (d) {
+      return { id: 'm-' + d.id, domaineId: d.id, titre: '', premierGeste: '', duree: 60 };
+    });
+  }
+
   function neuf() {
     return {
       version: 1,
       domaines: DOMAINES_DEFAUT.map(function (d) { return { id: d.id, nom: d.nom, couleur: d.couleur }; }),
       semaines: {},     // { 'AAAA-MM-JJ': { id, dateLundi, blocs: [] } }
       objectifs: [],    // { id, mois:'AAAA-MM', libelle, domaineId }
+      modeles: modelesDefaut(),  // { id, domaineId, titre, premierGeste, duree }
       minuteur: null    // { blocId, semaineId, phase:'amorce'|'suite', debut, fin }
     };
   }
@@ -41,6 +49,7 @@ var S = (function () {
     if (!data.domaines || !data.domaines.length) data.domaines = neuf().domaines;
     if (!data.semaines) data.semaines = {};
     if (!data.objectifs) data.objectifs = [];
+    if (!data.modeles) data.modeles = modelesDefaut();
     if (data.minuteur === undefined) data.minuteur = null;
     // Liste des domaines figée en v1 : d'un fichier importé on ne reprend que la couleur.
     var parId = {};
@@ -186,6 +195,38 @@ var S = (function () {
 
   function effacerMinuteur() { data.minuteur = null; sauver(); }
 
+  /* ------------------------------------------------ modèles */
+
+  function modeles() { return data.modeles; }
+
+  function modele(id) {
+    for (var i = 0; i < data.modeles.length; i++) if (data.modeles[i].id === id) return data.modeles[i];
+    return null;
+  }
+
+  function ajouterModele(champs) {
+    var m = {
+      id: U.uid(),
+      domaineId: champs.domaineId,
+      titre: (champs.titre || '').trim(),
+      premierGeste: (champs.premierGeste || '').trim(),
+      duree: champs.duree || 60
+    };
+    data.modeles.push(m);
+    sauver();
+    return m;
+  }
+
+  function supprimerModele(id) {
+    data.modeles = data.modeles.filter(function (m) { return m.id !== id; });
+    sauver();
+  }
+
+  function reinitialiserModeles() {
+    data.modeles = modelesDefaut();
+    sauver();
+  }
+
   /* ------------------------------------------------ objectifs */
 
   function objectifs(mois) {
@@ -286,6 +327,7 @@ var S = (function () {
     if (e.domaines) {
       e.domaines.forEach(function (d) { var l = domaine(d.id); if (l && d.couleur) l.couleur = d.couleur; });
     }
+    if (e.modeles && e.modeles.length) data.modeles = e.modeles;
     purger();
     sauver();
     return recap;
@@ -323,6 +365,8 @@ var S = (function () {
     dupliquerPrecedente: dupliquerPrecedente,
     dateDebut: dateDebut, dateFin: dateFin, statut: statut, echu: echu,
     minuteur: minuteur, poserMinuteur: poserMinuteur, effacerMinuteur: effacerMinuteur,
+    modeles: modeles, modele: modele, ajouterModele: ajouterModele,
+    supprimerModele: supprimerModele, reinitialiserModeles: reinitialiserModeles,
     objectifs: objectifs, majObjectifs: majObjectifs,
     statsSemaine: statsSemaine, serie: serie,
     exportJSON: exportJSON, importJSON: importJSON, exportCSV: exportCSV

@@ -220,6 +220,71 @@ button, input, select, textarea { font-family: inherit; font-size: inherit; colo
   white-space: nowrap;
 }
 
+/* ---------------------------------------------------- palette de modèles */
+
+.modeles {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+  margin-bottom: 14px;
+}
+
+.modele {
+  display: flex;
+  align-items: stretch;
+  gap: 0;
+  border: 1.5px solid var(--encre);
+  background: var(--blanc);
+  cursor: grab;
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: none;
+  position: relative;
+}
+.modele:active { cursor: grabbing; }
+.modele:hover { box-shadow: 3px 3px 0 var(--encre); }
+.modele.arme {
+  box-shadow: 0 0 0 3px var(--accent);
+  z-index: 2;
+}
+
+.modele-pastille { width: 8px; background: var(--co); flex: none; }
+
+.modele-texte { display: flex; flex-direction: column; justify-content: center; padding: 5px 9px; min-width: 0; }
+.modele-nom {
+  font-size: 12.5px; font-weight: 600; letter-spacing: -.015em; line-height: 1.15;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 190px;
+}
+.modele-meta {
+  font-family: var(--f-data);
+  font-size: 9.5px; letter-spacing: .1em; text-transform: uppercase; color: var(--encre-45);
+  margin-top: 1px;
+}
+
+.modele-suppr {
+  appearance: none; border: 0; border-left: 1px solid var(--encre-12);
+  background: transparent; color: var(--encre-25);
+  width: 22px; cursor: pointer; font-size: 15px; line-height: 1; padding: 0;
+  flex: none;
+}
+.modele-suppr:hover { background: #A03A2C; color: var(--blanc); border-left-color: #A03A2C; }
+
+.modeles-vide { display: flex; align-items: center; gap: 12px; color: var(--encre-45); font-size: 13px; }
+
+/* Vignette qui suit le pointeur pendant le dépôt. */
+.pose-vignette {
+  position: fixed;
+  z-index: 200;
+  pointer-events: none;
+  border: 1.5px solid var(--encre);
+  border-left: 6px solid var(--co);
+  background: var(--blanc);
+  padding: 4px 9px;
+  font-family: var(--f-data);
+  font-size: 10.5px; letter-spacing: .06em; text-transform: uppercase;
+  box-shadow: 3px 3px 0 var(--encre);
+}
+
 /* ---------------------------------------------------- règle des heures planifiées */
 
 .regle {
@@ -414,6 +479,19 @@ button, input, select, textarea { font-family: inherit; font-size: inherit; colo
   .vue.active { animation: none; }
 }
 
+/* ---------------------------------------------------- semaine entière à l'écran */
+
+/* En mode minimal les blocs n'ont plus de texte : ce sont des barres de couleur.
+   L'appui ouvre le panneau, qui porte tout le détail. */
+.grille.minimale { min-width: 0; }
+.grille.minimale .jour-tete { padding: 6px 2px; justify-content: center; gap: 3px; }
+.grille.minimale .jour-tete .jour-nom { font-size: 9px; letter-spacing: .04em; }
+.grille.minimale .jour-tete .jour-date { font-size: 11px; }
+.grille.minimale .bloc { border-width: 1.5px; padding: 0; }
+.grille.minimale .bloc .poignee { display: none; }
+.grille.minimale .colonne::after { opacity: .5; }
+.grille.minimale .heure-etiquette { font-size: 9px; right: 3px; }
+
 /* ============================================================
    Panneau d'édition
    ============================================================ */
@@ -494,7 +572,7 @@ button, input, select, textarea { font-family: inherit; font-size: inherit; colo
   box-shadow: inset 0 0 0 1.5px var(--encre);
 }
 
-.panneau-pied { margin-top: auto; padding-top: 14px; }
+.panneau-pied { margin-top: auto; padding-top: 14px; display: flex; flex-direction: column; gap: 8px; }
 .panneau-pied .btn { width: 100%; }
 
 /* ============================================================
@@ -763,8 +841,21 @@ button, input, select, textarea { font-family: inherit; font-size: inherit; colo
   .barre { padding: 0 12px; height: calc(50px + env(safe-area-inset-top)); }
   .marque { font-size: 16px; }
   .onglets button { padding: 0 9px; font-size: 9.5px; letter-spacing: .07em; }
-  .grille-enveloppe { max-height: calc(100vh - 280px); }
+  /* La grille occupe la place restante et ne défile plus : la semaine tient en entier. */
+  .grille-enveloppe { max-height: none; min-height: 0; overflow: hidden; }
   .sem-libelle { min-width: 0; font-size: 15px; }
+
+  :root { --gouttiere: 22px; }
+
+  .semaine-barre { gap: 8px; margin-bottom: 10px; }
+  .bandeau-objectifs { display: none; }        /* l'écran doit rester pour la grille */
+  .compteurs .puces { display: none; }
+  .regle { height: 14px; margin-bottom: 10px; }
+
+  .modeles { gap: 5px; margin-bottom: 10px; flex-wrap: nowrap; overflow-x: auto; padding-bottom: 4px; }
+  .modele { flex: none; }
+  .modele-nom { font-size: 11.5px; max-width: 120px; }
+  .modele-suppr { width: 26px; }
 
   .panneau {
     top: auto; left: 0; right: 0; bottom: 0;

@@ -40,11 +40,13 @@
       <button type="button" class="btn plein" id="btn-dupliquer">Dupliquer la semaine précédente</button>
     </div>
 
+    <div class="modeles" id="modeles"></div>
+
     <div class="compteurs" id="compteurs"></div>
 
     <div class="grille-enveloppe" id="grille-enveloppe"></div>
 
-    <p class="aide">Glisser verticalement dans une colonne pour créer un bloc. Glisser un bloc pour le déplacer, son bord bas pour le redimensionner. Suppr. pour effacer le bloc sélectionné.</p>
+    <p class="aide">Glisser un modèle de la palette sur la grille — ou l'appuyer une fois, puis appuyer l'emplacement voulu. Tout se réajuste ensuite : glisser le bloc pour le déplacer, son bord bas pour changer la durée, Suppr. pour l'effacer.</p>
   </section>
 
   <!-- ==================== AUJOURD'HUI ==================== -->
@@ -151,6 +153,7 @@
     </div>
   </div>
   <div class="panneau-pied">
+    <button type="button" class="btn" id="pan-modele">Enregistrer comme modèle</button>
     <button type="button" class="btn danger" id="pan-supprimer">Supprimer</button>
   </div>
 </aside>

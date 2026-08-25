@@ -1,4 +1,4 @@
-/* Écran Semaine : rendu de la grille, construction au glisser, panneau d'édition. */
+/* Écran Semaine : rendu de la grille, palette de modèles, panneau d'édition. */
 'use strict';
 
 /* ============================================================
@@ -39,15 +39,21 @@ var Grille = (function () {
     return pos;
   }
 
-  function pasH(hote) {
-    var v = parseFloat(getComputedStyle(hote).getPropertyValue('--pas-h'));
-    return isNaN(v) ? 13 : v;
+  function etroit() { return window.innerWidth <= 720; }
+
+  /* Sur petit écran, la semaine entière doit tenir sans défilement :
+     la hauteur d'un pas se calcule à partir de la place réellement disponible. */
+  function pasHAjuste(hote, defaut) {
+    if (!etroit()) return defaut;
+    var haut = hote.getBoundingClientRect().top;
+    var dispo = window.innerHeight - haut - 34 /* marge basse */ - 30 /* en-tête des jours */;
+    return Math.max(4.2, Math.min(defaut, dispo / U.NB_PAS));
   }
 
-  function hauteur(min, ph) { return Math.max(4, (min / U.PAS) * ph); }
+  function hauteur(min, ph) { return Math.max(3, (min / U.PAS) * ph); }
   function dessus(minute, ph) { return ((minute - U.DEBUT_GRILLE) / U.PAS) * ph; }
 
-  function elementBloc(b, semaineId, ph, maintenant, minuteurActif) {
+  function elementBloc(b, semaineId, ph, maintenant, minuteurActif, minimal) {
     var d = S.domaine(b.domaineId);
     var st = S.statut(b, semaineId, maintenant);
     var n = U.el('div', 'bloc');
@@ -59,36 +65,41 @@ var Grille = (function () {
     n.style.setProperty('--cf', U.assombrir(d.couleur, .62));
     n.style.top = dessus(b.heureDebut, ph) + 'px';
     n.style.height = h + 'px';
+    n.title = U.fmtHeure(b.heureDebut) + '–' + U.fmtHeure(b.heureDebut + b.duree)
+      + ' · ' + (b.titre || d.nom);
 
     n.appendChild(U.el('div', 'bloc-remplissage'));
 
-    var t = U.el('div', 'bloc-texte');
-    if (h >= 30) t.appendChild(U.el('span', 'bloc-heure', U.fmtHeure(b.heureDebut)));
-    t.appendChild(U.el('span', 'bloc-titre', b.titre || d.nom));
-    n.appendChild(t);
+    if (!minimal && h >= 16) {
+      var t = U.el('div', 'bloc-texte');
+      if (h >= 30) t.appendChild(U.el('span', 'bloc-heure', U.fmtHeure(b.heureDebut)));
+      t.appendChild(U.el('span', 'bloc-titre', b.titre || d.nom));
+      n.appendChild(t);
+    }
 
-    if (!b.premierGeste || !b.premierGeste.trim()) n.appendChild(U.el('div', 'alerte'));
+    if (!minimal && (!b.premierGeste || !b.premierGeste.trim())) n.appendChild(U.el('div', 'alerte'));
     n.appendChild(U.el('div', 'poignee'));
 
     if (minuteurActif && minuteurActif.blocId === b.id) n.classList.add('encours');
     return n;
   }
 
-  /*  hote        : conteneur .grille-enveloppe
-      semaineId   : 'AAAA-MM-JJ'
-      opts        : { interactif, selectionId }                              */
+  /*  hote  : conteneur .grille-enveloppe
+      opts  : { interactif, selectionId, pasH }                              */
   function rendre(hote, semaineId, opts) {
     opts = opts || {};
     var maintenant = new Date();
     var lundi = U.depuisIso(semaineId);
-    var ph = pasH(hote);
+    var ph = opts.pasH || 14;
+    var minimal = ph < 8;
     var hauteurTotale = U.NB_PAS * ph;
     var m = S.minuteur();
 
+    hote.style.setProperty('--pas-h', ph + 'px');
     var scroll = hote.scrollTop;
     U.vider(hote);
 
-    var g = U.el('div', 'grille' + (opts.interactif ? ' interactive' : ''));
+    var g = U.el('div', 'grille' + (opts.interactif ? ' interactive' : '') + (minimal ? ' minimale' : ''));
 
     /* --- en-tête des jours --- */
     var tete = U.el('div', 'grille-tete');
@@ -97,8 +108,9 @@ var Grille = (function () {
       var dj = U.ajouterJours(lundi, j);
       var ct = U.el('div', 'jour-tete');
       if (U.memeJour(dj, maintenant)) ct.classList.add('auj');
-      ct.appendChild(U.el('span', 'jour-nom', U.JOURS_COURT[j]));
-      ct.appendChild(U.el('span', 'jour-date', U.pad2(dj.getDate()) + '.' + U.pad2(dj.getMonth() + 1)));
+      ct.appendChild(U.el('span', 'jour-nom', minimal ? U.JOURS_COURT[j][0] : U.JOURS_COURT[j]));
+      ct.appendChild(U.el('span', 'jour-date', minimal ? String(dj.getDate())
+        : U.pad2(dj.getDate()) + '.' + U.pad2(dj.getMonth() + 1)));
       tete.appendChild(ct);
     }
     g.appendChild(tete);
@@ -107,7 +119,9 @@ var Grille = (function () {
     var corps = U.el('div', 'grille-corps');
     var gout = U.el('div', 'gouttiere');
     gout.style.height = hauteurTotale + 'px';
+    var pasEtiq = ph >= 11 ? 1 : (ph >= 7 ? 2 : 3);
     for (var hh = U.DEBUT_GRILLE / 60; hh <= U.FIN_GRILLE / 60; hh++) {
+      if ((hh - U.DEBUT_GRILLE / 60) % pasEtiq !== 0) continue;
       var e = U.el('div', 'heure-etiquette', U.pad2(hh % 24));
       e.style.top = dessus(hh * 60, ph) + 'px';
       gout.appendChild(e);
@@ -131,7 +145,7 @@ var Grille = (function () {
       var pos = disposer(parJour[k]);
       parJour[k].forEach(function (b) {
         var p = pos[b.id] || { col: 0, n: 1 };
-        var n = elementBloc(b, semaineId, ph, maintenant, m);
+        var n = elementBloc(b, semaineId, ph, maintenant, m, minimal);
         var largeur = 100 / p.n;
         n.style.left = 'calc(' + (p.col * largeur) + '% + 1px)';
         n.style.width = 'calc(' + largeur + '% - 2px)';
@@ -142,9 +156,7 @@ var Grille = (function () {
     }
 
     /* --- ligne du temps présent --- */
-    var mLundi = U.auJour(lundi).getTime();
-    var mAuj = U.auJour(maintenant).getTime();
-    var ecart = Math.round((mAuj - mLundi) / 86400000);
+    var ecart = Math.round((U.auJour(maintenant).getTime() - U.auJour(lundi).getTime()) / 86400000);
     if (ecart >= 0 && ecart <= 6) {
       var minuteNow = maintenant.getHours() * 60 + maintenant.getMinutes();
       if (minuteNow >= U.DEBUT_GRILLE && minuteNow <= U.FIN_GRILLE) {
@@ -159,7 +171,7 @@ var Grille = (function () {
     hote.appendChild(g);
     hote.scrollTop = scroll;
 
-    return { colonnes: colonnes, pasH: ph, hauteurTotale: hauteurTotale };
+    return { colonnes: colonnes, pasH: ph, hauteurTotale: hauteurTotale, minimal: minimal };
   }
 
   function minuteDepuisY(y, ph) {
@@ -168,7 +180,7 @@ var Grille = (function () {
   }
 
   return {
-    rendre: rendre, disposer: disposer, pasH: pasH,
+    rendre: rendre, disposer: disposer, pasHAjuste: pasHAjuste, etroit: etroit,
     hauteur: hauteur, dessus: dessus, minuteDepuisY: minuteDepuisY
   };
 })();
@@ -183,7 +195,8 @@ var Semaine = (function () {
   var semaineId = null;
   var selectionId = null;
   var hote, rendu = null;
-  var drag = null;
+  var drag = null;     // création / déplacement / redimensionnement à la souris
+  var pose = null;     // dépôt d'un modèle venu de la palette
   var dernierDomaine = null;
 
   /* ---------------------------------------------------- init */
@@ -203,7 +216,11 @@ var Semaine = (function () {
     initPanneau();
 
     hote.addEventListener('pointerdown', surPointerDown);
+    document.getElementById('modeles').addEventListener('pointerdown', surModeleDown);
     document.addEventListener('keydown', surTouche);
+    window.addEventListener('resize', function () {
+      if (document.getElementById('vue-semaine').classList.contains('active')) dessiner(false);
+    });
 
     semaineId = S.idSemaine(new Date());
   }
@@ -221,13 +238,17 @@ var Semaine = (function () {
 
   function dessiner(recentrer) {
     document.getElementById('sem-libelle').textContent = U.libelleSemaine(U.depuisIso(semaineId));
-    rendu = Grille.rendre(hote, semaineId, { interactif: true, selectionId: selectionId });
-    compteurs();
     bandeauObjectifs();
+    palette();
+    compteurs();
+    // Palette et compteurs posés d'abord : la place restante devient mesurable.
+    var ph = Grille.pasHAjuste(hote, 14);
+    rendu = Grille.rendre(hote, semaineId, { interactif: true, selectionId: selectionId, pasH: ph });
     if (recentrer) centrer();
   }
 
   function centrer() {
+    if (rendu.minimal) { hote.scrollTop = 0; return; }
     var maintenant = new Date();
     var cible = 7 * 60;
     var lundi = U.depuisIso(semaineId);
@@ -236,6 +257,56 @@ var Semaine = (function () {
     }
     hote.scrollTop = Grille.dessus(cible, rendu.pasH);
   }
+
+  /* ---------------------------------------------------- palette de modèles */
+
+  function palette() {
+    var zone = document.getElementById('modeles');
+    U.vider(zone);
+
+    var liste = S.modeles();
+    if (!liste.length) {
+      var vide = U.el('div', 'modeles-vide');
+      vide.appendChild(U.el('span', null, 'Aucun modèle.'));
+      var raz = U.el('button', 'btn-plat', 'Rétablir les modèles de base');
+      raz.type = 'button';
+      raz.onclick = function () { S.reinitialiserModeles(); dessiner(false); };
+      vide.appendChild(raz);
+      zone.appendChild(vide);
+      return;
+    }
+
+    liste.forEach(function (m) {
+      var d = S.domaine(m.domaineId);
+      var chip = U.el('div', 'modele');
+      chip.dataset.id = m.id;
+      chip.style.setProperty('--co', d.couleur);
+      if (pose && pose.arme && pose.modeleId === m.id) chip.classList.add('arme');
+
+      chip.appendChild(U.el('span', 'modele-pastille'));
+      var txt = U.el('span', 'modele-texte');
+      txt.appendChild(U.el('span', 'modele-nom', m.titre || d.nom));
+      txt.appendChild(U.el('span', 'modele-meta', (m.titre ? d.nom + ' · ' : '') + U.fmtDuree(m.duree)));
+      chip.appendChild(txt);
+
+      var x = U.el('button', 'modele-suppr', '×');
+      x.type = 'button';
+      x.title = 'Retirer ce modèle';
+      x.onclick = function (ev) {
+        ev.stopPropagation();
+        if ((m.titre || m.premierGeste)
+            && !confirm('Retirer le modèle « ' + (m.titre || d.nom) + ' » ?')) return;
+        if (pose && pose.modeleId === m.id) annulerPose();
+        S.supprimerModele(m.id);
+        dessiner(false);
+      };
+      chip.appendChild(x);
+
+      zone.appendChild(chip);
+    });
+  }
+
+  /* ---------------------------------------------------- compteurs */
 
   function compteurs() {
     var zone = document.getElementById('compteurs');
@@ -246,7 +317,6 @@ var Semaine = (function () {
 
     if (!liste.length) {
       zone.appendChild(U.el('div', 'regle vide'));
-      zone.appendChild(U.el('p', 'aide', 'Aucun bloc planifié cette semaine.'));
       return;
     }
 
@@ -310,42 +380,193 @@ var Semaine = (function () {
     dessiner(false);
   }
 
-  /* ---------------------------------------------------- interactions */
+  /* ============================================================
+     Dépôt d'un modèle venu de la palette
+     ============================================================ */
+
+  function surModeleDown(ev) {
+    var chip = ev.target.closest ? ev.target.closest('.modele') : null;
+    if (!chip || ev.target.closest('.modele-suppr')) return;
+    var m = S.modele(chip.dataset.id);
+    if (!m) return;
+
+    // Palette déjà armée sur ce modèle : le second appui la désarme.
+    if (pose && pose.arme && pose.modeleId === m.id) { annulerPose(); return; }
+
+    ev.preventDefault();
+    if (pose) nettoyerPose();
+    pose = { modeleId: m.id, arme: false, bouge: false, apercu: null, vignette: null, cible: null };
+
+    pose.vignette = U.el('div', 'pose-vignette');
+    pose.vignette.style.setProperty('--co', S.domaine(m.domaineId).couleur);
+    pose.vignette.textContent = (m.titre || S.domaine(m.domaineId).nom) + ' · ' + U.fmtDuree(m.duree);
+    document.body.appendChild(pose.vignette);
+    majVignette(ev.clientX, ev.clientY);
+
+    document.addEventListener('pointermove', surPoseMove);
+    document.addEventListener('pointerup', surPoseUp);
+    document.addEventListener('pointercancel', surPoseUp);
+  }
+
+  function majVignette(x, y) {
+    if (!pose || !pose.vignette) return;
+    pose.vignette.style.left = (x + 14) + 'px';
+    pose.vignette.style.top = (y + 14) + 'px';
+  }
+
+  function cibleGrille(x, y) {
+    if (!rendu) return null;
+    var r = rendu.colonnes.getBoundingClientRect();
+    if (x < r.left || x > r.right || y < r.top || y > r.bottom) return null;
+    return {
+      jour: Math.max(0, Math.min(6, Math.floor((x - r.left) / (r.width / 7)))),
+      minute: Grille.minuteDepuisY(y - r.top, rendu.pasH)
+    };
+  }
+
+  function surPoseMove(ev) {
+    if (!pose) return;
+    pose.bouge = true;
+    var m = S.modele(pose.modeleId);
+    if (!m) return;
+    var c = cibleGrille(ev.clientX, ev.clientY);
+
+    if (c) {
+      if (pose.vignette) pose.vignette.style.display = 'none';
+      apercuDansGrille(c, m);
+    } else {
+      if (pose.vignette) pose.vignette.style.display = '';
+      majVignette(ev.clientX, ev.clientY);
+      retirerApercu();
+    }
+  }
+
+  function apercuDansGrille(c, m) {
+    if (!pose.apercu) {
+      pose.apercu = U.el('div', 'bloc fantome');
+      pose.apercu.appendChild(U.el('div', 'bloc-remplissage'));
+      var t = U.el('div', 'bloc-texte');
+      t.appendChild(U.el('span', 'bloc-heure', ''));
+      pose.apercu.appendChild(t);
+    }
+    var debut = Math.min(c.minute, U.FIN_GRILLE - m.duree);
+    pose.apercu.style.setProperty('--c', S.domaine(m.domaineId).couleur);
+    pose.apercu.style.left = '1px';
+    pose.apercu.style.width = 'calc(100% - 2px)';
+    pose.apercu.style.top = Grille.dessus(debut, rendu.pasH) + 'px';
+    pose.apercu.style.height = Grille.hauteur(m.duree, rendu.pasH) + 'px';
+    var e = pose.apercu.querySelector('.bloc-heure');
+    if (e) e.textContent = U.fmtHeure(debut);
+    rendu.colonnes.children[c.jour].appendChild(pose.apercu);
+    pose.cible = { jour: c.jour, minute: debut };
+  }
+
+  function retirerApercu() {
+    if (!pose) return;
+    if (pose.apercu && pose.apercu.parentNode) pose.apercu.parentNode.removeChild(pose.apercu);
+    pose.cible = null;
+  }
+
+  function surPoseUp(ev) {
+    document.removeEventListener('pointermove', surPoseMove);
+    document.removeEventListener('pointerup', surPoseUp);
+    document.removeEventListener('pointercancel', surPoseUp);
+    if (!pose) return;
+
+    var m = S.modele(pose.modeleId);
+    var c = cibleGrille(ev.clientX, ev.clientY);
+
+    if (c && m) {                        // relâché sur la grille : on pose
+      var debut = Math.min(c.minute, U.FIN_GRILLE - m.duree);
+      annulerPose();
+      placer(m, c.jour, debut);
+      return;
+    }
+    if (!pose.bouge) {                   // simple appui : la palette reste armée
+      var idArme = pose.modeleId;
+      nettoyerPose();
+      pose = { modeleId: idArme, arme: true };
+      palette();
+      return;
+    }
+    annulerPose();
+  }
+
+  function nettoyerPose() {
+    if (!pose) return;
+    retirerApercu();
+    if (pose.vignette && pose.vignette.parentNode) pose.vignette.parentNode.removeChild(pose.vignette);
+  }
+
+  function annulerPose() {
+    nettoyerPose();
+    pose = null;
+    palette();
+  }
+
+  function placer(m, jour, debut) {
+    var b = S.ajouterBloc(semaineId, {
+      domaineId: m.domaineId,
+      titre: m.titre,
+      premierGeste: m.premierGeste,
+      jour: jour,
+      heureDebut: debut,
+      duree: m.duree
+    });
+    dernierDomaine = m.domaineId;
+    selectionId = b.id;
+    dessiner(false);
+    ouvrirPanneau(b.id);
+  }
+
+  /* ============================================================
+     Interactions sur la grille
+     ============================================================ */
 
   function surPointerDown(ev) {
     if (!rendu || ev.button === 1 || ev.button === 2) return;
-    var colonnes = rendu.colonnes;
-    var elBloc = ev.target.closest ? ev.target.closest('.bloc') : null;
     var col = ev.target.closest ? ev.target.closest('.colonne') : null;
     if (!col) return;
 
+    var colonnes = rendu.colonnes;
     var rectC = colonnes.getBoundingClientRect();
-    var y = ev.clientY - rectC.top;
-    var minute = Grille.minuteDepuisY(y, rendu.pasH);
+    var minute = Grille.minuteDepuisY(ev.clientY - rectC.top, rendu.pasH);
     var jour = jourDepuisX(ev.clientX, rectC);
+    var elBloc = ev.target.closest('.bloc');
+
+    // Palette armée : le prochain appui sur une zone libre dépose le modèle.
+    if (pose && pose.arme && !elBloc) {
+      var mArme = S.modele(pose.modeleId);
+      annulerPose();
+      if (mArme) {
+        ev.preventDefault();
+        placer(mArme, jour, Math.min(minute, U.FIN_GRILLE - mArme.duree));
+      }
+      return;
+    }
 
     if (elBloc) {
       var b = S.bloc(semaineId, elBloc.dataset.id);
       if (!b) return;
       selectionner(b.id);
-      var poignee = ev.target.classList.contains('poignee');
+      // Au doigt on ne déplace pas : l'appui ouvre le panneau, les réglages s'y font.
+      if (ev.pointerType === 'touch') { ev.preventDefault(); return; }
+
       drag = {
-        mode: poignee ? 'redim' : 'deplacer',
+        mode: ev.target.classList.contains('poignee') ? 'redim' : 'deplacer',
         el: elBloc, id: b.id,
         decalage: minute - b.heureDebut,
-        bougé: false,
-        depart: { jour: b.jour, heureDebut: b.heureDebut, duree: b.duree }
+        bouge: false
       };
       elBloc.classList.add('deplace');
+
     } else {
-      // Sur écran tactile, un appui simple pose un bloc d'une heure ; à la souris, on glisse.
-      if (ev.pointerType === 'touch') {
-        creer(jour, Math.min(minute, U.FIN_GRILLE - 60), 60);
-        return;
-      }
+      // Zone libre : la création au glisser reste réservée à la souris. Au doigt,
+      // rien ne se passe — la grille doit pouvoir être parcourue sans rien créer.
+      if (ev.pointerType === 'touch') return;
+
       var fantome = U.el('div', 'bloc fantome');
-      var d = domaineCourant();
-      fantome.style.setProperty('--c', d.couleur);
+      fantome.style.setProperty('--c', domaineCourant().couleur);
       fantome.style.left = '1px';
       fantome.style.width = 'calc(100% - 2px)';
       fantome.appendChild(U.el('div', 'bloc-remplissage'));
@@ -353,7 +574,7 @@ var Semaine = (function () {
       tx.appendChild(U.el('span', 'bloc-heure', ''));
       fantome.appendChild(tx);
       col.appendChild(fantome);
-      drag = { mode: 'creer', el: fantome, ancre: minute, jour: jour, col: col, bougé: false };
+      drag = { mode: 'creer', el: fantome, ancre: minute, jour: jour, bouge: false };
       majFantome(minute);
     }
 
@@ -365,18 +586,18 @@ var Semaine = (function () {
   }
 
   function jourDepuisX(x, rectC) {
-    var l = rectC.width / 7;
-    return Math.max(0, Math.min(6, Math.floor((x - rectC.left) / l)));
+    return Math.max(0, Math.min(6, Math.floor((x - rectC.left) / (rectC.width / 7))));
   }
 
   function surPointerMove(ev) {
     if (!drag) return;
     var rectC = rendu.colonnes.getBoundingClientRect();
     var minute = Grille.minuteDepuisY(ev.clientY - rectC.top, rendu.pasH);
-    drag.bougé = true;
+    drag.bouge = true;
 
     if (drag.mode === 'creer') {
       majFantome(minute);
+
     } else if (drag.mode === 'deplacer') {
       var b = S.bloc(semaineId, drag.id);
       if (!b) return;
@@ -389,7 +610,9 @@ var Semaine = (function () {
         drag.el.style.left = '1px';
         drag.el.style.width = 'calc(100% - 2px)';
       }
-      majEtiquette(drag.el, debut);
+      var e = drag.el.querySelector('.bloc-heure');
+      if (e) e.textContent = U.fmtHeure(debut);
+
     } else if (drag.mode === 'redim') {
       var bb = S.bloc(semaineId, drag.id);
       if (!bb) return;
@@ -409,11 +632,6 @@ var Semaine = (function () {
     drag.resultat = { debut: debut, duree: fin - debut };
   }
 
-  function majEtiquette(el, debut) {
-    var e = el.querySelector('.bloc-heure');
-    if (e) e.textContent = U.fmtHeure(debut);
-  }
-
   function surPointerUp(ev) {
     var colonnes = rendu.colonnes;
     colonnes.removeEventListener('pointermove', surPointerMove);
@@ -427,29 +645,25 @@ var Semaine = (function () {
 
     if (d.mode === 'creer') {
       if (d.el.parentNode) d.el.parentNode.removeChild(d.el);
-      var r = d.resultat;
-      if (r) creer(d.jour, r.debut, r.duree);
+      // Un simple clic ne crée rien : sans glisser, on passe par la palette.
+      if (d.bouge && d.resultat) {
+        var b = S.ajouterBloc(semaineId, {
+          domaineId: domaineCourant().id, jour: d.jour,
+          heureDebut: d.resultat.debut, duree: d.resultat.duree,
+          titre: '', premierGeste: ''
+        });
+        selectionId = b.id;
+        dessiner(false);
+        ouvrirPanneau(b.id);
+        document.getElementById('pan-titre').focus();
+      }
       return;
     }
 
     d.el.classList.remove('deplace');
-    if (d.bougé && d.enCours) {
-      S.majBloc(semaineId, d.id, d.enCours);
-    }
+    if (d.bouge && d.enCours) S.majBloc(semaineId, d.id, d.enCours);
     dessiner(false);
-    if (selectionId) chargerPanneau(selectionId);
-  }
-
-  function creer(jour, debut, duree) {
-    var d = domaineCourant();
-    var b = S.ajouterBloc(semaineId, {
-      domaineId: d.id, jour: jour, heureDebut: debut, duree: duree,
-      titre: '', premierGeste: ''
-    });
-    selectionner(b.id);
-    dessiner(false);
-    ouvrirPanneau(b.id);
-    document.getElementById('pan-titre').focus();
+    if (selectionId) { chargerPanneau(selectionId); remarquerSelection(); }
   }
 
   function domaineCourant() {
@@ -461,17 +675,23 @@ var Semaine = (function () {
     Array.prototype.forEach.call(hote.querySelectorAll('.bloc.selection'), function (n) {
       n.classList.remove('selection');
     });
-    var n = hote.querySelector('.bloc[data-id="' + id + '"]');
-    if (n) n.classList.add('selection');
+    remarquerSelection();
     ouvrirPanneau(id);
   }
 
+  function remarquerSelection() {
+    var n = hote.querySelector('.bloc[data-id="' + selectionId + '"]');
+    if (n) n.classList.add('selection');
+  }
+
   function surTouche(ev) {
-    if (document.getElementById('vue-semaine').classList.contains('active') === false) return;
+    if (!document.getElementById('vue-semaine').classList.contains('active')) return;
     var actif = document.activeElement;
     var saisie = actif && /^(INPUT|TEXTAREA|SELECT)$/.test(actif.tagName);
+
     if (ev.key === 'Escape') {
-      if (saisie) actif.blur();
+      if (saisie) { actif.blur(); return; }
+      if (pose) { annulerPose(); return; }
       selectionId = null;
       fermerPanneau();
       dessiner(false);
@@ -484,7 +704,9 @@ var Semaine = (function () {
     }
   }
 
-  /* ---------------------------------------------------- panneau */
+  /* ============================================================
+     Panneau d'édition
+     ============================================================ */
 
   var pan = {};
 
@@ -521,8 +743,7 @@ var Semaine = (function () {
         S.majBloc(semaineId, selectionId, { domaineId: dom.id });
         chargerPanneau(selectionId);
         dessiner(false);
-        var n = hote.querySelector('.bloc[data-id="' + selectionId + '"]');
-        if (n) n.classList.add('selection');
+        remarquerSelection();
       };
       pan.domaines.appendChild(b);
     });
@@ -540,20 +761,14 @@ var Semaine = (function () {
       if (!selectionId) return;
       var b = S.bloc(semaineId, selectionId);
       var debut = +pan.debut.value;
-      var duree = Math.min(b.duree, U.FIN_GRILLE - debut);
-      S.majBloc(semaineId, selectionId, { heureDebut: debut, duree: duree });
-      chargerPanneau(selectionId);
-      dessiner(false);
-      remarquerSelection();
+      S.majBloc(semaineId, selectionId, { heureDebut: debut, duree: Math.min(b.duree, U.FIN_GRILLE - debut) });
+      chargerPanneau(selectionId); dessiner(false); remarquerSelection();
     };
     pan.duree.onchange = function () {
       if (!selectionId) return;
       var b = S.bloc(semaineId, selectionId);
-      var duree = Math.min(+pan.duree.value, U.FIN_GRILLE - b.heureDebut);
-      S.majBloc(semaineId, selectionId, { duree: duree });
-      chargerPanneau(selectionId);
-      dessiner(false);
-      remarquerSelection();
+      S.majBloc(semaineId, selectionId, { duree: Math.min(+pan.duree.value, U.FIN_GRILLE - b.heureDebut) });
+      chargerPanneau(selectionId); dessiner(false); remarquerSelection();
     };
     document.getElementById('pan-fermer').onclick = function () {
       selectionId = null; fermerPanneau(); dessiner(false);
@@ -563,31 +778,35 @@ var Semaine = (function () {
       S.supprimerBloc(semaineId, selectionId);
       selectionId = null; fermerPanneau(); dessiner(false);
     };
-  }
-
-  function remarquerSelection() {
-    var n = hote.querySelector('.bloc[data-id="' + selectionId + '"]');
-    if (n) n.classList.add('selection');
+    document.getElementById('pan-modele').onclick = function () {
+      if (!selectionId) return;
+      var b = S.bloc(semaineId, selectionId);
+      if (!b) return;
+      S.ajouterModele({
+        domaineId: b.domaineId, titre: b.titre,
+        premierGeste: b.premierGeste, duree: b.duree
+      });
+      palette();
+      var btn = document.getElementById('pan-modele');
+      btn.textContent = 'Ajouté à la palette';
+      setTimeout(function () { btn.textContent = 'Enregistrer comme modèle'; }, 1600);
+    };
   }
 
   function rafraichirBloc() {
     var n = hote.querySelector('.bloc[data-id="' + selectionId + '"]');
-    if (!n) return;
     var b = S.bloc(semaineId, selectionId);
-    if (!b) return;
+    if (!n || !b) return;
     var t = n.querySelector('.bloc-titre');
     if (t) t.textContent = b.titre || S.domaine(b.domaineId).nom;
     var a = n.querySelector('.alerte');
     var manque = !b.premierGeste || !b.premierGeste.trim();
-    if (manque && !a) n.appendChild(U.el('div', 'alerte'));
+    if (manque && !a && !rendu.minimal) n.appendChild(U.el('div', 'alerte'));
     if (!manque && a) a.parentNode.removeChild(a);
     compteurs();
   }
 
-  function ouvrirPanneau(id) {
-    pan.racine.hidden = false;
-    chargerPanneau(id);
-  }
+  function ouvrirPanneau(id) { pan.racine.hidden = false; chargerPanneau(id); }
 
   function chargerPanneau(id) {
     var b = S.bloc(semaineId, id);
@@ -619,9 +838,7 @@ var Semaine = (function () {
 
   function fermerPanneau() { pan.racine.hidden = true; }
 
-  function activer() {
-    dessiner(true);
-  }
+  function activer() { dessiner(true); }
 
   return { init: init, activer: activer, dessiner: dessiner, idCourant: idCourant };
 })();

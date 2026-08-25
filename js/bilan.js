@@ -33,7 +33,8 @@ var Bilan = (function () {
     document.getElementById('bil-libelle').textContent = U.libelleSemaine(U.depuisIso(semaineId));
 
     chiffres(st);
-    Grille.rendre(document.getElementById('grille-bilan'), semaineId, { interactif: false });
+    var hoteBilan = document.getElementById('grille-bilan');
+    Grille.rendre(hoteBilan, semaineId, { interactif: false, pasH: Grille.pasHAjuste(hoteBilan, 9) });
     repartition(st);
     serie();
     mois();
